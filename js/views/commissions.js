@@ -8,10 +8,16 @@
 // database also sets each order's rate and delivery pay itself, so the numbers
 // this page sends for those are only a preview.
 
-import { el, clear, fmt, monthLabel, monthRange, shiftMonth, monthOf, todayISO, parts } from '../util.js';
+import { el, clear, fmt, todayISO, parts, mondayOf, shiftDate } from '../util.js';
 import { sbClient } from '../store.js';
 
-const state = { view: null, ym: null, filter: 'all', editing: null, type: null };
+// Pay weeks run Monday through Sunday, matching weekly payroll.
+const state = { view: null, wk: null, filter: 'all', editing: null, type: null };
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const weekLabel = (wk) => {
+  const a = parts(wk); const b = parts(shiftDate(wk, 6));
+  return a.m === b.m ? `${MON[a.m - 1]} ${a.d}–${b.d}` : `${MON[a.m - 1]} ${a.d} – ${MON[b.m - 1]} ${b.d}`;
+};
 
 const earn = (e) => {
   const c = (+e.net || 0) * (+e.rate || 0);
@@ -38,8 +44,8 @@ export async function renderCommissions(ctx, param) {
     clear(root).append(el('div.banner.banner-bad', {}, el('span', 'The commission tracker needs the shared database connection.')));
     return;
   }
-  if (param && /^\d{4}-\d{2}$/.test(param)) state.ym = param;
-  if (!state.ym) state.ym = monthOf(todayISO());
+  if (param && /^\d{4}-\d{2}-\d{2}$/.test(param)) state.wk = mondayOf(param);
+  if (!state.wk) state.wk = mondayOf(todayISO());
 
   const email = String(rest.email || '').toLowerCase();
   const [people, rates] = await Promise.all([
@@ -59,7 +65,7 @@ export async function renderCommissions(ctx, param) {
     state.view = isAdmin ? 'all' : me.id;
   }
 
-  const { start, end } = monthRange(state.ym);
+  const start = state.wk; const end = shiftDate(state.wk, 6);
   const entries = await rest.select('commission_entries',
     `select=*&order_date=gte.${start}&order_date=lte.${end}&order=order_date.desc,created_at.desc`);
 
@@ -69,8 +75,9 @@ export async function renderCommissions(ctx, param) {
   const typeLabel = (e) => (rates.find((r) => r.person_id === e.person_id && r.type === e.type) || { label: e.type }).label;
 
   // ------------------------------------------------------------- header
-  const mon = (n) => el('button.btn.btn-sm', { type: 'button', 'aria-label': n < 0 ? 'Previous month' : 'Next month',
-    onclick: () => { state.ym = shiftMonth(state.ym, n); state.editing = null; rerender(); } }, n < 0 ? '‹' : '›');
+  const mon = (n) => el('button.btn.btn-sm', { type: 'button', 'aria-label': n < 0 ? 'Previous week' : 'Next week',
+    onclick: () => { state.wk = shiftDate(state.wk, 7 * n); state.editing = null; rerender(); } }, n < 0 ? '‹' : '›');
+  const thisWeek = mondayOf(todayISO());
   const switcher = isAdmin ? el('div.btn-row.cm-people', {},
     [{ id: 'all', name: 'Everyone' }, ...earners].map((p) => el(`button.btn.btn-sm${state.view === p.id ? '.btn-primary' : ''}`, {
       type: 'button', 'aria-pressed': String(state.view === p.id),
@@ -84,10 +91,11 @@ export async function renderCommissions(ctx, param) {
 
   clear(root).append(
     el('div.cal-head', {}, el('h1', state.view === 'all' ? 'Commissions' : `${who}'s commission`)),
-    el('div.cm-monthbar', {}, mon(-1), el('strong.cm-month', monthLabel(state.ym)), mon(1)),
+    el('div.cm-monthbar', {}, mon(-1), el('strong.cm-month', `Week of ${weekLabel(state.wk)}`), mon(1),
+      state.wk !== thisWeek ? el('button.btn.btn-sm', { type: 'button', onclick: () => { state.wk = thisWeek; rerender(); } }, 'This week') : null),
     ...(switcher ? [switcher] : []),
     el('div.card', {}, el('div.card-body.tight', {}, el('div.tiles.cm-tiles', {},
-      tile('Earned this month', fmt(s.all),
+      tile(state.wk === thisWeek ? 'Earned this week' : 'Earned that week', fmt(s.all),
         list.length ? `${fmt(s.unpaid)} not yet paid · ${list.length} order${list.length === 1 ? '' : 's'}` : 'no orders yet', 'big'),
       tile('Commission', fmt(s.c)),
       tile('Delivery pay', fmt(s.d)),
@@ -110,11 +118,11 @@ export async function renderCommissions(ctx, param) {
 
     root.append(
       el('div.card', {},
-        el('div.card-head', {}, el('h2', 'Everyone this month')),
+        el('div.card-head', {}, el('h2', `Everyone, week of ${weekLabel(state.wk)}`)),
         el('div.card-body.tight', {}, el('div.table-scroll', {}, el('table.tip-table', { style: 'min-width:520px' },
           el('thead', {}, el('tr', {}, el('th', 'Person'), el('th', 'Commission'), el('th', 'Delivery'), el('th', 'Tips'), el('th', 'Total'), el('th', 'Unpaid'))),
           body))),
-        el('div.card-body', {}, el('p.hint', 'Tap a person to open their tracker and mark orders paid. Duties fees and salaries are paid separately and aren\'t included.'))),
+        el('div.card-body', {}, el('p.hint', 'Weeks run Monday through Sunday. Tap a person to open their week and mark it paid on payroll. Duties fees and salaries are paid separately and aren\'t included.'))),
       el('div.card', {},
         el('div.card-head', {}, el('h2', 'People and rates')),
         el('div.card-body', {}, ...earners.map(manageCard), addPersonForm())));
@@ -244,7 +252,7 @@ export async function renderCommissions(ctx, param) {
       try {
         if (editing) await rest.update('commission_entries', `id=eq.${editing.id}`, row);
         else await rest.insert('commission_entries', row);
-        state.editing = null; state.ym = monthOf(row.order_date);
+        state.editing = null; state.wk = mondayOf(row.order_date);
         rerender();
       } catch (err) { msg.textContent = `Couldn't save: ${err.message}`; save.disabled = false; }
     });
@@ -287,23 +295,31 @@ export async function renderCommissions(ctx, param) {
           acts),
         el('div.cm-amt', fmt(x.all))));
     }
-    if (!rows.length) ul.append(el('li', {}, el('p.hint', list.length ? 'Nothing here with this filter.' : `No orders logged for ${monthLabel(state.ym)} yet.`)));
+    if (!rows.length) ul.append(el('li', {}, el('p.hint', list.length ? 'Nothing here with this filter.' : `No orders logged for the week of ${weekLabel(state.wk)} yet.`)));
 
+    const unpaid = list.filter((e) => !e.paid);
+    const payAll = isAdmin && unpaid.length ? el('button.btn.btn-sm.btn-primary', { type: 'button', onclick: async (ev) => {
+      ev.currentTarget.disabled = true;
+      try {
+        await rest.update('commission_entries', `id=in.(${unpaid.map((e) => e.id).join(',')})`, { paid: true, paid_on: todayISO() });
+        rerender();
+      } catch (err) { msg.className = 'err'; msg.textContent = err.message; ev.currentTarget.disabled = false; }
+    } }, `Mark week paid (${fmt(sums(unpaid).all)})`) : null;
     const csv = el('button.btn.btn-sm', { type: 'button', onclick: () => {
       const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
       const lines = [['Date', 'Customer', 'Type', 'Net order value', 'Rate', 'Commission', 'Delivery pay', 'Tip', 'Total', 'Paid', 'Paid on', 'Notes'].join(',')]
         .concat([...list].reverse().map((e) => { const x = earn(e); return [e.order_date, q(e.customer), q(typeLabel(e)), (+e.net).toFixed(2), pct(e.rate),
           x.c.toFixed(2), x.d.toFixed(2), x.t.toFixed(2), x.all.toFixed(2), e.paid ? 'Yes' : 'No', e.paid_on || '', q(e.notes)].join(','); }));
-      const a = el('a', { href: URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' })), download: `${p.name}-commissions-${state.ym}.csv` });
+      const a = el('a', { href: URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' })), download: `${p.name}-commissions-week-of-${state.wk}.csv` });
       document.body.append(a); a.click(); a.remove();
     } }, 'Download CSV');
 
     root.append(el('div.grid.grid-2', {},
       el('div.card', {}, el('div.card-head', {}, el('h2', editing ? 'Edit order' : 'Log an order')), el('div.card-body', {}, form)),
       el('div.card', {},
-        el('div.card-head', {}, el('h2', `Orders in ${monthLabel(state.ym).split(' ')[0]}`), el('span.spacer'), seg),
+        el('div.card-head', {}, el('h2', 'Orders this week'), el('span.spacer'), seg),
         el('div.card-body.tight', {}, ul),
-        el('div.card-body', {}, el('div.btn-row', {}, csv)))));
+        el('div.card-body', {}, el('div.btn-row', {}, payAll, csv)))));
     if (editing) f.cust.focus();
   }
 }
