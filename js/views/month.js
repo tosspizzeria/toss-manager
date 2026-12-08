@@ -5,6 +5,7 @@
 import { el, clear, fmt, fmt0, fmtSigned, monthLabel, monthRange, shiftMonth, shiftDate, todayISO, monthOf } from '../util.js';
 import { store } from '../store.js';
 import { summarize, rollup, checklistProgress } from '../calc.js';
+import { commissionHomeCard } from './commissions.js';
 
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -118,7 +119,7 @@ export async function renderHome(ctx) {
   const root = clear(ctx.root);
   root.append(el('div.spinner'));
 
-  const recent = await store().recentDays(10);
+  const [recent, commissions] = await Promise.all([store().recentDays(10), commissionHomeCard()]);
   const today = todayISO();
   const hasToday = recent.some((s) => s.business_date === today);
 
@@ -154,6 +155,7 @@ export async function renderHome(ctx) {
       el('a.btn.btn-primary', { href: `#/day/${today}` }, hasToday ? 'Open today’s sheet' : 'Start today’s sheet'),
       el('a.btn', { href: `#/day/${shiftDate(today, -1)}` }, 'Yesterday'),
       el('a.btn', { href: `#/month/${monthOf(today)}` }, 'Month view')),
+    ...(commissions ? [commissions] : []),
     el('div.card', {},
       el('div.card-head', {}, el('h2', 'Recent nights')),
       el('div.card-body.tight', {}, list)),

@@ -323,3 +323,49 @@ export async function renderCommissions(ctx, param) {
     if (editing) f.cust.focus();
   }
 }
+
+/**
+ * Home-screen card for the owner: this pay week's commission per person, with
+ * a tap through to that person's week. Returns null for anyone who isn't the
+ * commission admin, or if the commission tables can't be read.
+ */
+export async function commissionHomeCard() {
+  const rest = sbClient();
+  if (!rest) return null;
+  try {
+    const email = String(rest.email || '').toLowerCase();
+    const people = await rest.select('commission_people', 'select=*&active=eq.true&order=sort_order');
+    const me = people.find((p) => p.email === email);
+    if (!me || me.role !== 'admin') return null;
+    const wk = mondayOf(todayISO());
+    const entries = await rest.select('commission_entries',
+      `select=person_id,net,rate,delivered,delivery_pay,tip,paid&order_date=gte.${wk}&order_date=lte.${shiftDate(wk, 6)}`);
+    const earners = people.filter((p) => p.role === 'earner');
+    const total = sums(entries);
+    const open = (id) => { state.view = id; state.wk = wk; state.editing = null; location.hash = `#/commissions/${wk}`; };
+
+    const ul = el('ul.rowlist');
+    for (const p of earners) {
+      const mine = entries.filter((e) => e.person_id === p.id);
+      const ps = sums(mine);
+      ul.append(el('li', { style: 'cursor:pointer', onclick: () => open(p.id) },
+        el('div.grow', {},
+          el('div.nm', p.name),
+          el('div.meta', mine.length
+            ? `${mine.length} order${mine.length === 1 ? '' : 's'} · ${ps.unpaid > 0 ? `${fmt(ps.unpaid)} not yet paid` : 'all paid'}`
+            : 'no orders yet this week')),
+        el('div.cm-amt', fmt(ps.all))));
+    }
+    if (!earners.length) ul.append(el('li', {}, el('p.hint', 'No one has a commission tracker yet.')));
+
+    return el('div.card', {},
+      el('div.card-head', {},
+        el('h2', `Commissions · week of ${weekLabel(wk)}`), el('span.spacer'),
+        el('span.progress', `${fmt(total.all)} total`)),
+      el('div.card-body.tight', {}, ul),
+      el('div.card-body', {}, el('div.btn-row', {},
+        el('a.btn.btn-sm', { href: `#/commissions/${wk}`, onclick: () => { state.view = 'all'; state.wk = wk; } }, 'Open Commissions'))));
+  } catch {
+    return null;
+  }
+}
