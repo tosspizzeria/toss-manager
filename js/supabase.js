@@ -160,5 +160,10 @@ export function createRest(url, anonKey) {
     },
 
     remove(table, params) { return rest('DELETE', table, { params }); },
+
+    insert(table, row) { return rest('POST', table, { body: row, prefer: 'return=representation' }); },
+
+    /** PATCH only the given columns on the rows `params` matches. */
+    update(table, params, body) { return rest('PATCH', table, { params, body, prefer: 'return=representation' }); },
   };
 }

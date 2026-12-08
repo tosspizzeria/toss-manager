@@ -256,3 +256,14 @@ insert into settings (key, value) values
    ]'::jsonb),
   ('denominations',      '[100, 50, 20, 10, 5, 1]'::jsonb)
 on conflict (key) do nothing;
+
+-- ---------------------------------------------------------------------------
+-- Commission tracker (#/commissions). Applied to the live project on
+-- 2026-12-08 as migrations commission_tracker and commission_guard_revoke.
+--   commission_people   who has a tracker; role 'admin' sees everyone
+--   commission_rates    order types and rates per person
+--   commission_entries  logged orders; a trigger sets rate and delivery pay
+--                       from the settings above, and only admins can mark paid
+-- An earner reads and writes only their own orders (matched by Google email);
+-- anyone else on the domain sees nothing. See the migration for the policies.
+-- ---------------------------------------------------------------------------

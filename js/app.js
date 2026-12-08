@@ -11,7 +11,7 @@
 //   #/settings            managers, checklists, numbers, connection
 
 import { el, clear, todayISO, monthOf, mondayOf, parseDateQuery } from './util.js';
-import { initStore, store, isCloud, getConnection, clearConnection, SETTINGS_SEED } from './store.js';
+import { initStore, store, isCloud, getConnection, clearConnection, SETTINGS_SEED, sbClient } from './store.js';
 import {
   currentManager, clearShift, signInManager, isSignedIn, createManager,
   signInWithGoogle, completeGoogleSignIn,
@@ -25,6 +25,7 @@ import { renderPayroll } from './views/payroll.js';
 import { renderReports } from './views/reports.js';
 import { renderRoster } from './views/roster.js';
 import { renderSettings } from './views/settings.js';
+import { renderCommissions } from './views/commissions.js';
 
 const shell = document.getElementById('shell');
 const view = document.getElementById('view');
@@ -99,13 +100,14 @@ function renderChrome() {
       link(`#/payroll/${mondayOf(todayISO())}`, 'Tip Tracker', '#/payroll/'),
       link('#/reports', 'Reports'),
       link('#/staff', 'Staff'),
+      link('#/commissions', 'Commissions', '#/commissions'),
       link('#/settings', 'Settings')),
     search,
     el('div.whoami', {},
       ctx.manager ? el('span.chip', ctx.manager.initials) : null,
-      ctx.manager ? el('span', ctx.manager.name) : el('span', 'not signed in'),
+      ctx.manager ? el('span', ctx.manager.name) : el('span', sbClient()?.email || 'not signed in'),
       (() => {
-        const b = el('button', { type: 'button' }, ctx.manager ? 'Switch' : 'Sign in');
+        const b = el('button', { type: 'button' }, ctx.manager ? 'Switch' : 'Manager sign-in');
         b.addEventListener('click', () => { clearShift(); ctx.manager = null; route(); });
         return b;
       })()),
@@ -171,7 +173,9 @@ async function pinGate() {
     t.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
     tiles.append(t);
   }
-  gate('Who is on tonight?', tiles);
+  gate('Who is on tonight?', el('div', {}, tiles,
+    el('p.hint', { style: 'margin-top:16px' }, 'Here for your commission tracker? ',
+      el('a', { href: '#/commissions' }, 'Open Commissions'))));
 }
 
 function pinEntry(manager) {
@@ -236,6 +240,14 @@ async function route() {
 
   // Settings stays reachable before a PIN — it is where the connection lives.
   if (section === 'settings') return renderSettings(ctx);
+  // Commissions needs only Google sign-in: earners like Jace are not managers
+  // and have no PIN. The database decides whose orders each account sees.
+  if (section === 'commissions') {
+    try { return await renderCommissions(ctx, param); }
+    catch (err) {
+      return clear(view).append(el('div.banner.banner-bad', {}, el('span', `Could not load commissions: ${err.message}`)));
+    }
+  }
   if (!ctx.manager) return pinGate();
 
   try {

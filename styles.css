@@ -647,3 +647,31 @@ main { max-width: 1240px; margin: 0 auto; padding: 18px 16px 80px; }
 }
 
 a.btn { text-decoration: none; display: inline-block; }
+
+/* -------------------------------------------------------------- commissions */
+.cm-month { min-width: 9em; text-align: center; }
+.cm-people { margin-bottom: 14px; }
+.cm-rates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; }
+.cm-types { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.cm-types button {
+  min-height: 52px; text-align: left; padding: 8px 10px; cursor: pointer;
+  border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface-2);
+  font-weight: 600; font-size: 14px; line-height: 1.2; color: var(--text);
+}
+.cm-types button small { display: block; font-weight: 500; font-size: 12px; color: var(--text-dim); margin-top: 2px; }
+.cm-types button.on { background: var(--tomato); border-color: var(--tomato); color: #fff; }
+.cm-types button.on small { color: #ffe1dc; }
+.cm-check { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-bottom: 13px; font-weight: 600; cursor: pointer; }
+.cm-check input { width: 24px; height: 24px; accent-color: var(--tomato); }
+.cm-earns { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 12px; border-radius: var(--radius-sm); background: var(--surface-2); }
+.cm-preview { font-family: var(--mono); font-size: 22px; }
+.cm-order { align-items: flex-start !important; border-left: 4px solid var(--tomato); }
+.cm-order.paid { border-left-color: var(--ok); }
+.cm-amt { font-family: var(--mono); font-weight: 700; font-size: 18px; white-space: nowrap; }
+.cm-manage { border-top: 1px solid var(--border); padding: 6px 0; }
+.cm-manage summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
+.cm-manage .field input { font-size: 16px; }
+@media (max-width: 640px) { .cm-rates { grid-template-columns: 1fr 1fr; } .cm-types button { min-height: 56px; } }
+.cm-monthbar { display: flex; align-items: center; gap: 8px; margin: -4px 0 14px; }
+.cm-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 640px) { .cm-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } .cm-tiles .tile.big { grid-column: 1 / -1; } .cm-tiles .tile { padding: 12px; } .cm-tiles .tile .v { font-size: 18px; } }
