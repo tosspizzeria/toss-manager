@@ -4,7 +4,7 @@
 
 import { el, clear, fmt, fmt0, fmtSigned, monthLabel, monthRange, shiftMonth, shiftDate, todayISO, monthOf } from '../util.js';
 import { store } from '../store.js';
-import { summarize, rollup, checklistProgress } from '../calc.js';
+import { summarize, rollup, checklistProgress, payrollMix } from '../calc.js';
 import { commissionHomeCard } from './commissions.js';
 
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -98,9 +98,7 @@ export async function renderMonth(ctx, ym) {
         tile('Best day', totals.bestDay ? fmt0(totals.bestDay.calc.netSales) : '—',
           totals.bestDay ? totals.bestDay.sheet.business_date.slice(5).replace('-', '/') : null),
         tile('Tips to payroll', fmt0(totals.guaranteedTotal),
-          totals.houseTopUp > 0
-            ? `${fmt0(totals.totalTips)} pooled + ${fmt0(totals.houseTopUp)} top-up`
-            : 'all from the pool'),
+          payrollMix(totals, fmt0)),
         tile('Cash to bank', fmt0(totals.totalPickups), 'pickups for deposit'),
         tile('Net over / short', totals.countedDays ? fmtSigned(totals.netOverShort) : '—',
           `${totals.shortDays} short · ${totals.overDays} over`,

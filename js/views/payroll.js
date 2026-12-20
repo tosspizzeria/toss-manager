@@ -44,7 +44,8 @@ export async function renderPayroll(ctx, weekStartParam) {
       if (!key || key === 'name:') continue;
       const prev = row.get(key);
       row.set(key, {
-        payroll: (prev?.payroll ?? 0) + r.guaranteed,
+        payroll: (prev?.payroll ?? 0) + r.payroll,
+        adjustment: (prev?.adjustment ?? 0) + r.adjustment,
         share: (prev?.share ?? 0) + r.payout,
         topUp: (prev?.topUp ?? 0) + r.shortfall,
         hours: (prev?.hours ?? 0) + r.hours,
@@ -95,9 +96,10 @@ export async function renderPayroll(ctx, weekStartParam) {
         ? el('a', {
             href: `#/day/${date}`,
             style: 'color:inherit;text-decoration:none',
-            title: cell.topUp > 0
+            title: (cell.topUp > 0
               ? `${fmt(cell.share)} share + ${fmt(cell.topUp)} top-up to reach the guarantee`
-              : `${fmt(cell.share)} pool share, already above the guarantee`,
+              : `${fmt(cell.share)} pool share, already above the guarantee`)
+              + (cell.adjustment ? `, ${cell.adjustment > 0 ? '+' : '−'}${fmt(Math.abs(cell.adjustment))} adjustment` : ''),
           }, fmt0(cell.payroll))
         : el('span', { style: 'color:var(--text-faint)' }, '—')));
     }

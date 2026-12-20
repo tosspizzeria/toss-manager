@@ -420,6 +420,10 @@ export async function renderDay(ctx, date) {
         const hours = el('input', { type: 'number', step: '0.25', min: '0', inputMode: 'decimal', value: row.hours ?? '', placeholder: '0' });
         hours.addEventListener('input', () => { sheet.tip_rows[i].hours = num(hours.value); touch(); });
 
+        // Hand-entered add-on (or deduction, if negative) on top of the pool share.
+        const adj = el('input', { type: 'number', step: '1', inputMode: 'decimal', value: row.adjustment ? row.adjustment : '', placeholder: '0', title: 'Extra tip-out added by hand (negative to deduct)' });
+        adj.addEventListener('input', () => { sheet.tip_rows[i].adjustment = adj.value === '' ? 0 : num(adj.value); touch(); });
+
         const del = el('button.row-del', { type: 'button', title: 'Remove' }, '×');
         del.addEventListener('click', () => { sheet.tip_rows.splice(i, 1); renderRows(); touch(); });
 
@@ -427,11 +431,12 @@ export async function renderDay(ctx, date) {
           el('td', select), el('td', hours),
           el('td.num.js-payout', '—'), el('td.num.js-rate', '—'),
           el('td.num.js-min', '—'), el('td.num.js-short', '—'),
+          el('td', adj),
           el('td.num.js-payroll', '—'),
           el('td', del)));
       });
       if (!sheet.tip_rows.length) {
-        body.append(el('tr', {}, el('td', { colSpan: 8 },
+        body.append(el('tr', {}, el('td', { colSpan: 9 },
           el('p.hint', poolStaff.length
             ? 'No one added yet — use "Add staff to pool".'
             : 'No staff on the roster yet. Add them under Staff, or they won’t appear here.'))));
@@ -451,7 +456,7 @@ export async function renderDay(ctx, date) {
         short.textContent = row.shortfall > 0 ? fmt(row.shortfall) : '—';
         short.classList.toggle('short', row.shortfall > 0);
         const payroll = tr.querySelector('.js-payroll');
-        payroll.textContent = fmt(row.guaranteed);
+        payroll.textContent = fmt(row.payroll);
         payroll.style.fontWeight = '800';
       });
 
@@ -462,6 +467,7 @@ export async function renderDay(ctx, date) {
         el('td.num', `${fmt(t.poolRate)}/hr`),
         el('td.num', fmt(t.minimumTotal)),
         el('td.num', t.houseTopUp > 0 ? fmt(t.houseTopUp) : '—'),
+        el('td.num', t.adjustmentTotal ? fmt(t.adjustmentTotal) : '—'),
         el('td.num', fmt(t.guaranteedTotal)),
         el('td', '')));
 
@@ -476,7 +482,7 @@ export async function renderDay(ctx, date) {
           el('div.n', t.belowMinimum ? `${t.belowMinimum} below the floor` : 'everyone clears the floor')),
         el('div.tile', { dataset: { role: 'to-payroll' } },
           el('div.k', 'To payroll'), el('div.v', fmt(t.guaranteedTotal)),
-          el('div.n', 'what the tip tracker shows')),
+          el('div.n', t.adjustmentTotal ? `incl. ${fmt(t.adjustmentTotal)} in adjustments` : 'what the tip tracker shows')),
       );
     });
 
@@ -562,14 +568,14 @@ export async function renderDay(ctx, date) {
         el('div.field.money', {}, el('label', 'Tip share tips net — the pool'), poolReadout,
           el('p.hint', 'Credit card tips off the POS report, plus the cash counted in from the bar drawer. Paid through payroll, so none of it comes out of the safe.')),
         overrideField,
-        el('p.hint', `Split straight by hours: everyone in the pool earns the same rate. Then the ${fmt(ctx.settings.tip_minimum_hourly)}/hr guarantee is applied per person, so “to payroll” is whichever is higher — the share or the floor. Hours come off the Toast report.`)),
+        el('p.hint', `Split straight by hours: everyone in the pool earns the same rate. Then the ${fmt(ctx.settings.tip_minimum_hourly)}/hr guarantee is applied per person, so “to payroll” is whichever is higher — the share or the floor — plus any adjustment you enter for that person. Hours come off the Toast report.`)),
       el('div.card-body.tight', {}, summary),
       el('div.card-body.tight', {}, el('div.table-scroll', {},
         el('table.tip-table', {},
           el('thead', {}, el('tr', {},
             el('th', 'Staff'), el('th', 'Hours'), el('th', 'Payout'), el('th', '$ / hour'),
             el('th', `Min @ ${fmt(ctx.settings.tip_minimum_hourly)}`), el('th', 'Top-up'),
-            el('th', 'To payroll'), el('th', ''))),
+            el('th', 'Adjust +/−'), el('th', 'To payroll'), el('th', ''))),
           body, foot))));
   }
 

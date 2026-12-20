@@ -3,7 +3,7 @@
 
 import { el, clear, fmt0, fmtSigned, monthLabel, monthRange, shiftMonth, monthOf, todayISO } from '../util.js';
 import { store } from '../store.js';
-import { rollup } from '../calc.js';
+import { rollup, payrollMix } from '../calc.js';
 
 export async function renderReports(ctx) {
   const root = clear(ctx.root);
@@ -63,9 +63,7 @@ export async function renderReports(ctx) {
       el('div.card-body.tight', {}, el('div.tiles', {},
         tile('Net sales', fmt0(overall.netSales), `avg ${fmt0(overall.avgNetSales)} a night`),
         tile('Tips to payroll', fmt0(overall.guaranteedTotal),
-          overall.houseTopUp > 0
-            ? `${fmt0(overall.totalTips)} pooled + ${fmt0(overall.houseTopUp)} top-up`
-            : 'all from the pool'),
+          payrollMix(overall, fmt0)),
         tile('To the bank', fmt0(overall.totalPickups), 'cash pickups'),
         tile('Net over / short', overall.countedDays ? fmtSigned(overall.netOverShort) : '—',
           `${overall.shortDays} short · ${overall.overDays} over`,

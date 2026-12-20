@@ -162,13 +162,18 @@ export function tipPool(sheet, config = {}) {
  *
  * Cent-rounding remainder is handed to the largest-hours row so the payouts
  * always sum to exactly the pool.
+ *
+ * `adjustment_i` is an optional per-person dollar add-on (or deduction) the
+ * owner enters by hand. It sits outside the pool split and the guarantee:
+ *
+ *   payroll_i = guaranteed_i + adjustment_i
  */
 export function calcTips(sheet, config = {}) {
   const minimumHourly = num(config.tipMinimumHourly ?? 20);
   const pool = tipPool(sheet, config);
   const totalTips = pool.total;
   const rows = (sheet.tip_rows ?? [])
-    .map((r) => ({ ...r, hours: Math.max(0, num(r.hours)) }));
+    .map((r) => ({ ...r, hours: Math.max(0, num(r.hours)), adjustment: money(num(r.adjustment ?? 0)) }));
 
   const totalHours = Math.round(rows.reduce((s, r) => s + r.hours, 0) * 100) / 100;
   const poolRate = totalHours > 0 ? totalTips / totalHours : 0;
@@ -184,6 +189,7 @@ export function calcTips(sheet, config = {}) {
       guaranteed,
       guaranteedPerHour: r.hours > 0 ? money(guaranteed / r.hours) : 0,
       shortfall: money(guaranteed - payout),
+      payroll: money(guaranteed + r.adjustment),
     };
   };
 
@@ -206,8 +212,10 @@ export function calcTips(sheet, config = {}) {
     minimumHourly,
     poolRate: money(poolRate),
     minimumTotal: money(computed.reduce((s, r) => s + r.minimum, 0)),
-    // What payroll pays out: the pool plus whatever the guarantee costs.
-    guaranteedTotal: money(computed.reduce((s, r) => s + r.guaranteed, 0)),
+    // What payroll pays out: the pool, plus whatever the guarantee costs,
+    // plus any hand-entered adjustments.
+    guaranteedTotal: money(computed.reduce((s, r) => s + r.payroll, 0)),
+    adjustmentTotal: money(computed.reduce((s, r) => s + r.adjustment, 0)),
     houseTopUp: money(computed.reduce((s, r) => s + r.shortfall, 0)),
     belowMinimum: computed.filter((r) => r.shortfall > 0).length,
   };
@@ -285,5 +293,14 @@ export function rollup(sheets, config) {
       ? Math.round((withLabor.reduce((s, d) => s + d.calc.laborCostPct, 0) / withLabor.length) * 100) / 100
       : null,
     houseTopUp: money(days.reduce((s, d) => s + d.calc.tips.houseTopUp, 0)),
+    adjustmentTotal: money(days.reduce((s, d) => s + d.calc.tips.adjustmentTotal, 0)),
   };
+}
+
+/** Subtitle for a "Tips to payroll" tile: where the payroll figure comes from. */
+export function payrollMix(t, fmt) {
+  const parts = [`${fmt(t.totalTips)} pooled`];
+  if (t.houseTopUp > 0) parts.push(`${fmt(t.houseTopUp)} top-up`);
+  if (t.adjustmentTotal) parts.push(`${fmt(t.adjustmentTotal)} adjustments`);
+  return parts.length > 1 ? parts.join(' + ') : 'all from the pool';
 }
